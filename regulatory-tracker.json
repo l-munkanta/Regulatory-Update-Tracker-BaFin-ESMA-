@@ -1,0 +1,634 @@
+{
+  "name": "Regulatory Tracker",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1816e4cd-433f-4842-9f05-18246c99bc10",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.esma.europa.eu/rss.xml",
+        "options": {}
+      },
+      "id": "307b61b8-b617-43de-b29b-1e5782c12c7e",
+      "name": "ESMA feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        256,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8b897c4b-83c6-43ed-a360-15e10b57aa63",
+              "name": "source",
+              "value": "ESMA",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "860f9776-1240-449a-bae7-74f227c32722",
+      "name": "Label ESMA ",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        432,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.bafin.de/EN/service/rss/_function/RSS_Aufsicht.xml?nn=187494",
+        "options": {}
+      },
+      "id": "0b073662-7a81-492e-bb8f-60abc591d8f4",
+      "name": "BaFin feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        256,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "523d5b7c-c4e6-4c44-81e3-c7dcee4c6a01",
+              "name": "source",
+              "value": "BaFin",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "7fab5210-e8a4-4808-958c-2cea83208cdb",
+      "name": "Label BaFin",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        432,
+        112
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f95bbd04-f776-4181-9db1-a6667fb9d60f",
+      "name": "Merge",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        640,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.link }}",
+        "options": {}
+      },
+      "id": "42365596-d09f-4947-87b7-5df474f86435",
+      "name": "Only new items",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        864,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.link }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3000
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "ae7566de-b7e0-4476-999b-aa9fffa1abfe",
+      "name": "Fetch page ",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1088,
+        32
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 10000
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "text",
+              "cssSelector": "main",
+              "skipSelectors": "nav, header, footer, script, style"
+            }
+          ]
+        },
+        "options": {
+          "trimValues": true,
+          "cleanUpText": true
+        }
+      },
+      "id": "199c7b21-1db0-4dd1-a1fe-1288d3c6287e",
+      "name": "Extract text",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.3,
+      "position": [
+        1312,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a regulatory analyst at a European brokerage-as-a-service platform. It provides securities accounts, order execution and custody to FinTechs and banks, and must meet German (BaFin) and EU (ESMA) rules.\n\nRead the publication below and reply with JSON only, no other text:\n{\n  \"summary\": \"2 to 3 plain English sentences on what happened or changed, and when it applies\",\n  \"affected_processes\": [\"one or more of: onboarding/KYC, re-KYC, account termination, customer service, reporting, order execution, product disclosures, none\"],\n  \"relevance\": \"High, Medium or Low\",\n  \"action_for_team\": \"one sentence on what an operations or product team at the platform should check\"\n}\n\nRelevance rules:\n- High: a new or changed obligation the platform must act on, or enforcement against a bank, broker or investment firm for failures in anti money laundering, KYC, client onboarding, order execution, transaction reporting, product disclosures (such as PRIIPs key information documents) or the use of AI with clients.\n- Medium: consultations, guidance, calls for evidence or supervisory priorities in those same areas, with no immediate obligation.\n- Low: everything else, including fines against companies for late financial reports or voting rights notifications, takeover law, personnel news, newsletters, events, education initiatives, studies for listed companies, and topics for insurers, energy markets or clearing houses.\n- Similar publications must get the same rating.\n\nProcess rules:\n- Anti money laundering and customer due diligence count as onboarding/KYC and re-KYC.\n- Use \"none\" only on its own, never together with other processes.\n\nAccuracy rules:\n- Only use facts in the text. If something is not in the text, write \"not stated\". Do not guess dates, amounts or rules.\n- Name authorities exactly as the text does. Do not say which authority belongs to which.\n- If the text is empty or only contains menus or cookie notices, set summary to \"TEXT NOT EXTRACTED\", affected_processes to [\"none\"], relevance to \"Low\" and action_for_team to \"Check this publication manually\".\n\nTitle: {{ $('Only new items').all()[$itemIndex].json.title }}\nSource: {{ $('Only new items').all()[$itemIndex].json.source }}\nText: {{ $json.text.slice(0, 6000) }}",
+        "batching": {}
+      },
+      "id": "63a6bcd1-acae-478d-81e4-b92e2e5997a9",
+      "name": "AI analysis",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1536,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-4-5-20251001",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 4.5"
+        },
+        "options": {}
+      },
+      "id": "f8a2e0bd-52e2-4701-b8b8-99c9fc8724ed",
+      "name": "Anthropic Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        1472,
+        240
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9e371c9c-57bd-4e3c-a9ff-569607a06998",
+              "name": "ai",
+              "value": "={{ JSON.parse($json.text.replace(/```json|```/g, '').trim()) }}",
+              "type": "object"
+            },
+            {
+              "id": "235ec457-51bf-4dff-9e3a-d274fa94a855",
+              "name": "source",
+              "value": "={{ $('Only new items').all()[$itemIndex].json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "12609b63-1583-4641-a254-3140153976fe",
+              "name": "title",
+              "value": "={{ $('Only new items').all()[$itemIndex].json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "942e61ed-1aed-4952-94d2-b907642e5a10",
+              "name": "link",
+              "value": "={{ $('Only new items').all()[$itemIndex].json.link }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "59ad7640-f172-4e6c-962d-93621036d26d",
+      "name": "Tidy AI answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1920,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1CTPGQjHCy9AM_WiOf_uicaR_1whunKe6PHwjcfic2ls",
+          "mode": "list",
+          "cachedResultName": "Regulatory Tracker Project",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1CTPGQjHCy9AM_WiOf_uicaR_1whunKe6PHwjcfic2ls/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1CTPGQjHCy9AM_WiOf_uicaR_1whunKe6PHwjcfic2ls/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $now.toFormat('yyyy-MM-dd') }}",
+            " Source ": "={{ $json.source }}",
+            "Title ": "={{ $json.title }}",
+            "Link ": "={{ $json.link }}",
+            "Summary ": "={{ $json.ai.summary }}",
+            "Affected processes ": "={{ $json.ai.affected_processes.join(', ') }}",
+            "Relevance ": "={{ $json.ai.relevance }}",
+            "Action for team": "={{ $json.ai.action_for_team }}"
+          },
+          "matchingColumns": [
+            "Link "
+          ],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": " Source ",
+              "displayName": " Source ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Title ",
+              "displayName": "Title ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Link ",
+              "displayName": "Link ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary ",
+              "displayName": "Summary ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Affected processes ",
+              "displayName": "Affected processes ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Relevance ",
+              "displayName": "Relevance ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Action for team",
+              "displayName": "Action for team",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "4d36ea6c-7ec1-4447-8dfb-f0ace7c055b2",
+      "name": "Append or update row in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2384,
+        -64
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "7iwKrrjAwU8CX0GR",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const order = { High: 0, Medium: 1, Low: 2 };\nconst items = $input.all().map(i => i.json);\nitems.sort((a, b) => (order[a.ai.relevance] ?? 3) - (order[b.ai.relevance] ?? 3));\n\nconst rows = items.map(i =>\n  `<li><b>[${i.ai.relevance}] ${i.source}</b>: <a href=\"${i.link}\">${i.title}</a><br>` +\n  `${i.ai.summary}<br><i>Action: ${i.ai.action_for_team}</i></li><br>`\n).join('');\n\nreturn [{\n  json: {\n    subject: `Regulatory digest: ${items.length} new BaFin and ESMA items`,\n    html: `<p>New publications this week, most relevant first.</p><ul>${rows}</ul>`\n  }\n}];"
+      },
+      "id": "2d242479-33df-4573-9963-3f6d08ce4226",
+      "name": "Build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2208,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "your-email@example.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "584bb33e-c859-404e-8a90-4136634eeb37",
+      "name": "Send digest",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        176
+      ],
+      "webhookId": "44848b4d-e3f9-4fb8-bf1e-c3aa565f7788",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "VdhSWYeBI4iglU6Z",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        80,
+        16
+      ],
+      "id": "ba1214a7-3029-45be-84c8-63eed0696887",
+      "name": "Every Monday 8:00"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "ESMA feed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "BaFin feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ESMA feed": {
+      "main": [
+        [
+          {
+            "node": "Label ESMA ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label ESMA ": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BaFin feed": {
+      "main": [
+        [
+          {
+            "node": "Label BaFin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label BaFin": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Only new items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only new items": {
+      "main": [
+        [
+          {
+            "node": "Fetch page ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch page ": {
+      "main": [
+        [
+          {
+            "node": "Extract text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract text": {
+      "main": [
+        [
+          {
+            "node": "AI analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI analysis": {
+      "main": [
+        [
+          {
+            "node": "Tidy AI answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI analysis",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tidy AI answer": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build digest": {
+      "main": [
+        [
+          {
+            "node": "Send digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Monday 8:00": {
+      "main": [
+        [
+          {
+            "node": "ESMA feed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "BaFin feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "612fb005-aaf1-49ba-8a9a-023e46fe769b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d2d33a8a46345f399b3389e76ac521731aa72e9dbf4334c06793e926b2c18789"
+  },
+  "nodeGroups": [],
+  "id": "hV4KVllcg7OoMVio",
+  "tags": []
+}
