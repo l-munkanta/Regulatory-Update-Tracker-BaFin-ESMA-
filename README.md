@@ -4,7 +4,8 @@ A weekly automation that collects new publications from Germany's financial supe
 
 Built in n8n by Lauraine Munkanta, December 2026.
 
-![Workflow](screenshots/workflow.png)
+!<img width="1443" height="675" alt="image" src="https://github.com/user-attachments/assets/3d0b12f0-1848-43c7-9ac2-917e5f5004b9" />
+
 
 ## The problem
 
@@ -23,8 +24,9 @@ Operations and product teams at brokerages need to know when a regulator publish
 5. **Writes everything to a Google Sheet**, one row per publication.
 6. **Emails a weekly digest**, sorted so High relevance items come first.
 
-![Sheet](screenshots/sheet.png)
-![Digest email](screenshots/digest.png)
+!<img width="1669" height="888" alt="Bildschirmfoto 2026-12-14 um 16 14 54" src="https://github.com/user-attachments/assets/9a933902-9033-4232-9d44-64b7ee560c5c" />
+
+!<img width="1186" height="682" alt="Bildschirmfoto 2026-12-14 um 16 59 55" src="https://github.com/user-attachments/assets/ccf52652-00bf-4404-bc65-84aec10e7888" />
 
 ## How it is built
 
